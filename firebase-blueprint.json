@@ -1,0 +1,50 @@
+{
+  "entities": {
+    "Workspace": {
+      "title": "Workspace",
+      "description": "A family tree workspace.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the family tree workspace."
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Timestamp of when the workspace was created."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "The UID of the user who owns this workspace."
+        },
+        "data": {
+          "type": "string",
+          "description": "JSON string containing the tree nodes and edges."
+        }
+      },
+      "required": ["name", "createdAt", "ownerId", "data"]
+    }
+  },
+  "firestore": {
+    "workspaces/{workspaceId}": {
+      "schema": {
+        "title": "Workspace",
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "createdAt": { "type": "number" },
+          "ownerId": { "type": "string" },
+          "data": { "type": "string" }
+        },
+        "required": ["name", "createdAt", "ownerId", "data"]
+      },
+      "description": "Stores family tree workspaces."
+    },
+    "feedback/{feedbackId}": {
+      "schema": {
+        "$ref": "#/entities/Feedback"
+      },
+      "description": "Stores user feedback and bug reports."
+    }
+  }
+}
