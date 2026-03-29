@@ -200,35 +200,18 @@ export default function WorkspacePage({ params }: { params: Promise<{ id: string
               <Info className="w-5 h-5" />
             </button>
           </Tooltip>
-          <div className="h-6 w-px bg-gray-200 dark:bg-white/10 mx-1"></div>
-          <Tooltip content="Export JSON">
-            <button
-              onClick={handleDownload}
-              className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-gray-700 hover:text-gray-900 dark:text-white/70 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 rounded-lg transition-colors border border-gray-200 dark:border-white/10 cursor-pointer"
-            >
-              <Download className="w-4 h-4" />
-              <span className="hidden sm:inline">Export</span>
-            </button>
-          </Tooltip>
-          <div className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-gray-500 dark:text-white/50 bg-gray-100 dark:bg-white/5 rounded-lg border border-gray-200 dark:border-white/5">
-            {saving ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                Saving...
-              </>
-            ) : (
-              <>
-                <Save className="w-4 h-4" />
-                Saved
-              </>
-            )}
-          </div>
         </div>
       </header>
 
       <main className="flex-1 relative">
         <ReactFlowProvider>
-          <TreeWorkspace initialNodes={treeData.nodes} initialEdges={treeData.edges} onSave={handleSave} />
+          <TreeWorkspace 
+            initialNodes={treeData.nodes} 
+            initialEdges={treeData.edges} 
+            onSave={handleSave}
+            onDownload={handleDownload}
+            isSaving={saving}
+          />
         </ReactFlowProvider>
       </main>
 

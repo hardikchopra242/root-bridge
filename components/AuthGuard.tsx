@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, User } from 'firebase/auth';
 import { auth, googleProvider } from '@/lib/firebase';
-import { Loader2 } from 'lucide-react';
+import { Loader2, TreePine, Share2, Shield, Zap, Layout, Download, MousePointer2, User as UserIcon } from 'lucide-react';
 
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -53,7 +53,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
           </button>
         </header>
 
-        <main className="flex-1 flex flex-col items-center justify-center px-6 text-center max-w-4xl mx-auto w-full py-20">
+        <main className="flex-1 flex flex-col items-center px-6 text-center max-w-6xl mx-auto w-full py-20">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gray-100 dark:bg-white/10 text-sm font-medium text-gray-600 dark:text-white/70 mb-8 border border-gray-200 dark:border-white/10">
             <span className="w-2 h-2 rounded-full bg-green-500"></span>
             Now with intelligent auto-layout
@@ -64,13 +64,13 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
               beautifully.
             </span>
           </h2>
-          <p className="text-xl text-gray-500 dark:text-white/60 mb-12 max-w-2xl leading-relaxed">
+          <p className="text-xl text-gray-500 dark:text-white/60 mb-12 max-w-2xl leading-relaxed mx-auto">
             RootBridge is a modern, interactive genealogy workspace. Build your family tree, preserve memories, and bridge roots across generations with ease.
           </p>
           
           <button
             onClick={handleLogin}
-            className="flex items-center justify-center gap-3 bg-gray-900 dark:bg-white text-white dark:text-black rounded-full px-8 py-4 text-lg font-medium hover:bg-gray-800 dark:hover:bg-gray-100 transition-all hover:scale-105 shadow-xl hover:shadow-2xl cursor-pointer"
+            className="flex items-center justify-center gap-3 bg-gray-900 dark:bg-white text-white dark:text-black rounded-full px-8 py-4 text-lg font-medium hover:bg-gray-800 dark:hover:bg-gray-100 transition-all hover:scale-105 shadow-xl hover:shadow-2xl cursor-pointer mb-24"
           >
             <svg className="w-6 h-6" viewBox="0 0 24 24">
               <path fill="currentColor" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -80,6 +80,104 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
             </svg>
             Get Started for Free
           </button>
+
+          {/* Feature Sections */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-12 w-full text-left mb-32">
+            <div className="space-y-4">
+              <div className="w-12 h-12 bg-blue-50 dark:bg-blue-500/10 rounded-2xl flex items-center justify-center text-blue-600 dark:text-blue-400">
+                <TreePine className="w-6 h-6" />
+              </div>
+              <h3 className="text-xl font-bold">Interactive Trees</h3>
+              <p className="text-gray-500 dark:text-white/50 leading-relaxed">
+                Build complex family hierarchies with a simple drag-and-drop interface. Add parents, spouses, and children with a single click.
+              </p>
+            </div>
+            <div className="space-y-4">
+              <div className="w-12 h-12 bg-purple-50 dark:bg-purple-500/10 rounded-2xl flex items-center justify-center text-purple-600 dark:text-purple-400">
+                <Zap className="w-6 h-6" />
+              </div>
+              <h3 className="text-xl font-bold">Auto-Layout</h3>
+              <p className="text-gray-500 dark:text-white/50 leading-relaxed">
+                Tired of messy trees? Our intelligent algorithm automatically organizes your family members for maximum clarity and beauty.
+              </p>
+            </div>
+            <div className="space-y-4">
+              <div className="w-12 h-12 bg-amber-50 dark:bg-amber-500/10 rounded-2xl flex items-center justify-center text-amber-600 dark:text-amber-400">
+                <Share2 className="w-6 h-6" />
+              </div>
+              <h3 className="text-xl font-bold">Easy Export</h3>
+              <p className="text-gray-500 dark:text-white/50 leading-relaxed">
+                Download your family tree as a portable JSON file. Share it with relatives or keep it as a permanent digital archive.
+              </p>
+            </div>
+          </div>
+
+          {/* Visual Showcase */}
+          <div className="w-full bg-white dark:bg-[#111] rounded-[2.5rem] border border-gray-200 dark:border-white/10 p-4 sm:p-8 shadow-2xl mb-32 overflow-hidden relative group">
+            <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-white/50 dark:to-black/50 pointer-events-none" />
+            <div className="flex items-center justify-between mb-8 px-4">
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-red-400" />
+                <div className="w-3 h-3 rounded-full bg-amber-400" />
+                <div className="w-3 h-3 rounded-full bg-green-400" />
+              </div>
+              <div className="px-4 py-1.5 bg-gray-100 dark:bg-white/5 rounded-full text-xs font-medium text-gray-500 dark:text-white/40">
+                rootbridge.app/workspace/family-heritage
+              </div>
+              <div className="w-8" />
+            </div>
+            
+            <div className="aspect-[16/9] bg-gray-50 dark:bg-[#0a0a0a] rounded-2xl border border-gray-100 dark:border-white/5 flex items-center justify-center relative overflow-hidden">
+               {/* Mock Tree Visualization */}
+               <div className="flex flex-col items-center gap-16 scale-75 sm:scale-100">
+                  <div className="w-48 h-24 bg-white dark:bg-[#1a1a1a] border-2 border-amber-400 dark:border-amber-500/50 rounded-2xl shadow-xl flex items-center p-3 gap-3">
+                    <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-white/10 flex items-center justify-center"><UserIcon className="w-6 h-6 text-gray-400" /></div>
+                    <div className="text-left"><div className="font-bold text-sm">John Smith</div><div className="text-[10px] text-gray-400 uppercase">Root</div></div>
+                  </div>
+                  <div className="flex gap-12">
+                    <div className="w-48 h-24 bg-white dark:bg-[#1a1a1a] border border-gray-200 dark:border-white/10 rounded-2xl shadow-lg flex items-center p-3 gap-3">
+                      <div className="w-10 h-10 rounded-full bg-blue-50 dark:bg-blue-500/10 flex items-center justify-center"><UserIcon className="w-6 h-6 text-blue-400" /></div>
+                      <div className="text-left"><div className="font-bold text-sm">David Smith</div><div className="text-[10px] text-gray-400 uppercase">Child</div></div>
+                    </div>
+                    <div className="w-48 h-24 bg-white dark:bg-[#1a1a1a] border border-gray-200 dark:border-white/10 rounded-2xl shadow-lg flex items-center p-3 gap-3">
+                      <div className="w-10 h-10 rounded-full bg-rose-50 dark:bg-rose-500/10 flex items-center justify-center"><UserIcon className="w-6 h-6 text-rose-400" /></div>
+                      <div className="text-left"><div className="font-bold text-sm">Sarah Smith</div><div className="text-[10px] text-gray-400 uppercase">Child</div></div>
+                    </div>
+                  </div>
+               </div>
+               {/* Floating UI elements */}
+               <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-white/90 dark:bg-[#111]/90 backdrop-blur-md p-2 rounded-2xl border border-gray-200 dark:border-white/10 shadow-2xl">
+                  <div className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-white/10 flex items-center justify-center"><Layout className="w-4 h-4" /></div>
+                  <div className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-white/10 flex items-center justify-center"><MousePointer2 className="w-4 h-4" /></div>
+                  <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-lg"><Download className="w-4 h-4" /></div>
+               </div>
+            </div>
+          </div>
+
+          {/* Trust Section */}
+          <div className="max-w-3xl mx-auto space-y-12">
+            <h3 className="text-3xl font-bold">Secure and Private</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
+              <div className="flex items-start gap-4 text-left">
+                <div className="w-10 h-10 rounded-full bg-green-50 dark:bg-green-500/10 flex items-center justify-center shrink-0 text-green-600 dark:text-green-400">
+                  <Shield className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-bold mb-1">Data Ownership</h4>
+                  <p className="text-sm text-gray-500 dark:text-white/50">Your data is yours. We never sell or share your family history with third parties.</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-4 text-left">
+                <div className="w-10 h-10 rounded-full bg-blue-50 dark:bg-blue-500/10 flex items-center justify-center shrink-0 text-blue-600 dark:text-blue-400">
+                  <Layout className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-bold mb-1">Cloud Sync</h4>
+                  <p className="text-sm text-gray-500 dark:text-white/50">Access your trees from any device. Changes are synced in real-time across all your browsers.</p>
+                </div>
+              </div>
+            </div>
+          </div>
         </main>
         
         <footer className="py-8 text-center text-gray-400 dark:text-white/40 text-sm">

@@ -7,6 +7,7 @@ import { Tooltip } from '@/components/Tooltip';
 
 export type PersonNodeData = {
   name: string;
+  aka?: string;
   gender?: 'male' | 'female' | 'other' | '';
   dob?: string;
   isAlive?: boolean;
@@ -56,7 +57,8 @@ function CustomNode({ id, data, selected }: NodeProps<PersonNode>) {
       className={clsx(
         "relative group min-w-[200px] border rounded-2xl p-4 shadow-sm dark:shadow-xl transition-all duration-200 backdrop-blur-md bg-opacity-90 dark:bg-opacity-80 cursor-pointer",
         data.isAlive === false ? "bg-stone-50 dark:bg-[#141414] border-stone-300 dark:border-white/20" : "bg-white dark:bg-[#1a1a1a] border-gray-200 dark:border-white/10",
-        selected ? "border-blue-500 dark:border-white/50 ring-2 ring-blue-200 dark:ring-white/20" : (data.isAlive === false ? "hover:border-stone-400 dark:hover:border-white/30" : "hover:border-gray-300 dark:hover:border-white/30")
+        selected ? "border-blue-500 dark:border-white/50 ring-2 ring-blue-200 dark:ring-white/20" : (data.isAlive === false ? "hover:border-stone-400 dark:hover:border-white/30" : "hover:border-gray-300 dark:hover:border-white/30"),
+        id === 'root' && "ring-4 ring-amber-400/50 dark:ring-amber-500/30 border-amber-400 dark:border-amber-500/50"
       )}
       onClick={() => data.onEdit?.(id)}
     >
@@ -93,18 +95,24 @@ function CustomNode({ id, data, selected }: NodeProps<PersonNode>) {
         </div>
       </div>
 
-      {/* Details Toggle Button */}
+      {/* Details Toggle Button - Subtle */}
       <button
         onClick={(e) => { e.stopPropagation(); setLocalShowDetails(!localShowDetails); }}
-        className="w-full mt-3 py-1 text-[10px] font-medium text-gray-500 dark:text-white/50 hover:text-gray-900 dark:hover:text-white bg-gray-50 dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer"
+        className="w-full mt-3 py-1 text-[9px] font-semibold text-gray-400 dark:text-white/30 hover:text-blue-500 dark:hover:text-blue-400 transition-colors flex items-center justify-center gap-1 cursor-pointer group/btn"
       >
-        {isShowingDetails ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-        {isShowingDetails ? 'Hide Details' : 'Show Details'}
+        <span className={clsx("transition-opacity", !isShowingDetails && "opacity-0 group-hover/btn:opacity-100")}>
+          {isShowingDetails ? 'Hide' : 'Show'} Details
+        </span>
       </button>
 
       {/* Details Section */}
       {isShowingDetails && (
         <div className="mt-2 pt-2 border-t border-gray-100 dark:border-white/10 space-y-1.5">
+          {data.aka && (
+            <p className="text-[10px] text-gray-500 dark:text-white/50 font-medium">
+              <span className="text-gray-400 dark:text-white/40 mr-1 italic">AKA:</span> {data.aka}
+            </p>
+          )}
           {data.dob && (
             <p className="text-[10px] text-gray-500 dark:text-white/50 font-medium">
               <span className="text-gray-400 dark:text-white/40 mr-1">DOB:</span> {data.dob}
@@ -151,6 +159,9 @@ function CustomNode({ id, data, selected }: NodeProps<PersonNode>) {
         "absolute -bottom-10 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-white dark:bg-[#222] border border-gray-200 dark:border-white/10 p-1 rounded-xl shadow-md dark:shadow-2xl transition-all duration-200 z-50",
         selected || "opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto"
       )}>
+        {/* Transparent bridge to prevent buttons from disappearing on hover */}
+        <div className="absolute -top-4 left-0 right-0 h-4 bg-transparent" />
+        
         <Tooltip content="Add Parent" side="bottom">
           <button
             onClick={(e) => { e.stopPropagation(); data.onAddRelative?.(id, 'parent'); }}

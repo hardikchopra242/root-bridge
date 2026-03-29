@@ -18,8 +18,15 @@ import {
 import '@xyflow/react/dist/style.css';
 import CustomNode, { PersonNodeData } from './CustomNode';
 import { v4 as uuidv4 } from 'uuid';
-import { X, User, Save, Trash2, Network, Plus, ChevronDown, ChevronUp } from 'lucide-react';
+import { X, User, Save, Trash2, Network, Plus, ChevronDown, ChevronUp, Download, ZoomIn, ZoomOut, Maximize, Lock, Unlock, Loader2 } from 'lucide-react';
 import dagre from 'dagre';
+import { Tooltip } from './Tooltip';
+import { clsx, type ClassValue } from 'clsx';
+import { twMerge } from 'tailwind-merge';
+
+function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
 
 const nodeTypes = {
   person: CustomNode,
@@ -29,6 +36,8 @@ interface TreeWorkspaceProps {
   initialNodes: Node[];
   initialEdges: Edge[];
   onSave: (nodes: Node[], edges: Edge[]) => void;
+  onDownload?: () => void;
+  isSaving?: boolean;
 }
 
 const getLayoutedElements = (nodes: Node[], edges: Edge[], direction = 'TB') => {
@@ -61,7 +70,7 @@ const getLayoutedElements = (nodes: Node[], edges: Edge[], direction = 'TB') => 
     };
   });
 
-  // Post-process spouses
+  // Post-process spouses to be next to each other
   const spouseEdges = edges.filter(e => e.style?.strokeDasharray);
   spouseEdges.forEach(edge => {
     const sourceNode = layoutedNodes.find(n => n.id === edge.source);
@@ -70,7 +79,6 @@ const getLayoutedElements = (nodes: Node[], edges: Edge[], direction = 'TB') => 
       // If target node has no hierarchy connections, place it next to source
       const hasHierarchy = hierarchyEdges.some(e => e.source === targetNode.id || e.target === targetNode.id);
       if (!hasHierarchy) {
-         sourceNode.position.x -= 175;
          targetNode.position = {
            x: sourceNode.position.x + 350,
            y: sourceNode.position.y
@@ -82,13 +90,14 @@ const getLayoutedElements = (nodes: Node[], edges: Edge[], direction = 'TB') => 
   return layoutedNodes;
 };
 
-export default function TreeWorkspace({ initialNodes, initialEdges, onSave }: TreeWorkspaceProps) {
+export default function TreeWorkspace({ initialNodes, initialEdges, onSave, onDownload, isSaving }: TreeWorkspaceProps) {
   const [nodes, setNodes] = useState<Node[]>(initialNodes);
   const [edges, setEdges] = useState<Edge[]>(initialEdges);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [showAllDetails, setShowAllDetails] = useState(false);
-  const { fitView } = useReactFlow();
+  const { fitView, zoomIn, zoomOut } = useReactFlow();
+  const [isLocked, setIsLocked] = useState(false);
 
   // Sync initial state if it changes (e.g., from DB load)
   useEffect(() => {
@@ -96,6 +105,7 @@ export default function TreeWorkspace({ initialNodes, initialEdges, onSave }: Tr
       setNodes(initialNodes);
       setEdges(initialEdges);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialNodes, initialEdges]);
 
   const onNodesChange = useCallback(
@@ -178,6 +188,7 @@ export default function TreeWorkspace({ initialNodes, initialEdges, onSave }: Tr
     };
 
     setNodes((nds) => [...nds, newNode]);
+    setSelectedNodeId(newNodeId);
     
     setEdges((eds) => {
       let newEdges = [...eds];
@@ -226,48 +237,91 @@ export default function TreeWorkspace({ initialNodes, initialEdges, onSave }: Tr
         data: { ...node.data, isCollapsed }
       };
 
-      // Find all descendants
-      const getDescendants = (id: string, currentEds: Edge[]): string[] => {
-        const children = currentEds.filter(e => e.source === id).map(e => e.target);
-        return children.reduce((acc, childId) => {
-          return [...acc, childId, ...getDescendants(childId, currentEds)];
-        }, children);
+      // Helper to check if a node should be hidden
+      const shouldBeHidden = (id: string, currentNodes: Node[], currentEdges: Edge[]): boolean => {
+        // Find parents of this node
+        const parentEdges = currentEdges.filter(e => e.target === id && !e.style?.strokeDasharray);
+        if (parentEdges.length === 0) return false; // Root nodes are never hidden by parents
+
+        // A node is hidden if ALL its hierarchy parents are collapsed or hidden
+        return parentEdges.every(edge => {
+          const parent = currentNodes.find(n => n.id === edge.source);
+          return parent?.data.isCollapsed || parent?.hidden;
+        });
       };
 
-      const descendants = getDescendants(nodeId, edges);
-
-      // Hide or show descendants
-      return newNodes.map(n => {
-        if (descendants.includes(n.id)) {
-          return { ...n, hidden: isCollapsed };
+      // We need to iteratively update visibility because it cascades
+      let changed = true;
+      let iterations = 0;
+      while (changed && iterations < 10) {
+        changed = false;
+        iterations++;
+        for (let i = 0; i < newNodes.length; i++) {
+          if (newNodes[i].id === nodeId) continue; // Don't hide the toggled node itself
+          const hidden = shouldBeHidden(newNodes[i].id, newNodes, edges);
+          if (newNodes[i].hidden !== hidden) {
+            newNodes[i] = { ...newNodes[i], hidden };
+            changed = true;
+          }
         }
-        return n;
-      });
+      }
+
+      return newNodes;
     });
 
     // Also hide/show edges
     setEdges((eds) => {
-      const getDescendants = (id: string, currentEds: Edge[]): string[] => {
-        const children = currentEds.filter(e => e.source === id).map(e => e.target);
-        return children.reduce((acc, childId) => {
-          return [...acc, childId, ...getDescendants(childId, currentEds)];
-        }, children);
-      };
-
-      const descendants = getDescendants(nodeId, eds);
-      
-      const node = nodes.find(n => n.id === nodeId);
-      const isCollapsed = !node?.data.isCollapsed;
-
       return eds.map(e => {
-        if (descendants.includes(e.target) || descendants.includes(e.source)) {
-          return { ...e, hidden: isCollapsed };
-        }
-        return e;
+        const sourceNode = nodes.find(n => n.id === e.source);
+        const targetNode = nodes.find(n => n.id === e.target);
+        const isHidden = sourceNode?.hidden || targetNode?.hidden || (sourceNode?.data.isCollapsed && !e.style?.strokeDasharray);
+        return { ...e, hidden: !!isHidden };
       });
     });
     setHasUnsavedChanges(true);
   }, [edges, nodes]);
+
+  const handleCollapseAll = useCallback(() => {
+    setNodes((nds) => {
+      // Intelligent collapse: collapse all nodes that have children, except root's parents
+      // Actually, usually users want to collapse everything below root.
+      return nds.map(node => {
+        // If node has children (is a source in any hierarchy edge), collapse it
+        const hasChildren = edges.some(e => e.source === node.id && !e.style?.strokeDasharray);
+        if (hasChildren) {
+          return { ...node, data: { ...node.data, isCollapsed: true } };
+        }
+        return node;
+      });
+    });
+
+    // Update visibility for all nodes and edges
+    setNodes((nds) => {
+      return nds.map(node => {
+        if (node.id === 'root') return { ...node, hidden: false };
+        
+        // Check if any parent is collapsed
+        const parentEdges = edges.filter(e => e.target === node.id && !e.style?.strokeDasharray);
+        const isHidden = parentEdges.some(edge => {
+          const parent = nds.find(n => n.id === edge.source);
+          return parent?.data.isCollapsed || parent?.hidden;
+        });
+        
+        return { ...node, hidden: isHidden };
+      });
+    });
+
+    setEdges((eds) => {
+      return eds.map(e => {
+        const sourceNode = nodes.find(n => n.id === e.source);
+        const targetNode = nodes.find(n => n.id === e.target);
+        const isHidden = sourceNode?.hidden || targetNode?.hidden || (sourceNode?.data.isCollapsed && !e.style?.strokeDasharray);
+        return { ...e, hidden: !!isHidden };
+      });
+    });
+
+    setHasUnsavedChanges(true);
+  }, [nodes, edges]);
 
   // Inject callbacks into nodes
   const nodesWithCallbacks = useMemo(() => {
@@ -310,24 +364,27 @@ export default function TreeWorkspace({ initialNodes, initialEdges, onSave }: Tr
   }, [nodes, edges, onSave]);
 
   const handleAddRoot = () => {
+    const rootId = 'root';
     const rootNode: Node = {
-      id: 'root',
+      id: rootId,
       type: 'person',
       position: { x: 0, y: 0 },
       data: {
-        name: 'Name here',
-        gender: '',
-        dob: '',
+        name: 'John Doe (Root)',
+        aka: 'The Patriarch',
+        gender: 'male',
+        dob: '1950-01-01',
         isAlive: true,
         dod: '',
-        contact: '',
-        bio: '',
+        contact: 'root@example.com',
+        bio: 'The starting point of our family journey. Edit this member to begin your own tree.',
         isCollapsed: false,
       }
     };
     setNodes([rootNode]);
     setEdges([]);
     setHasUnsavedChanges(true);
+    setSelectedNodeId(rootId);
   };
 
   // Auto-save mechanism
@@ -377,32 +434,124 @@ export default function TreeWorkspace({ initialNodes, initialEdges, onSave }: Tr
             </div>
           )}
           <Background color="#888" gap={16} size={1} className="opacity-20 dark:opacity-40" />
-          <Controls className="bg-white dark:bg-[#1a1a1a] border-gray-200 dark:border-white/10 [&>button]:bg-white dark:[&>button]:bg-[#1a1a1a] [&>button]:border-gray-200 dark:[&>button]:border-white/10 [&>button]:text-gray-900 dark:[&>button]:text-white hover:[&>button]:bg-gray-50 dark:hover:[&>button]:bg-white/10 [&>button>svg]:fill-gray-900 dark:[&>button>svg]:fill-white" />
-        </ReactFlow>
+          
+          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-4 w-full px-4 pointer-events-none">
+            <div className="flex flex-wrap items-center justify-center gap-2 bg-white/90 dark:bg-[#111]/90 backdrop-blur-xl p-2.5 rounded-3xl border border-gray-200 dark:border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.15)] pointer-events-auto">
+              
+              {/* View Controls */}
+              <div className="flex items-center gap-1 pr-2 border-r border-gray-200 dark:border-white/10">
+                <Tooltip content="Zoom In">
+                  <button
+                    onClick={() => zoomIn()}
+                    className="p-2 text-gray-600 dark:text-white/70 hover:bg-gray-100 dark:hover:bg-white/10 rounded-xl transition-colors cursor-pointer"
+                  >
+                    <ZoomIn className="w-4 h-4" />
+                  </button>
+                </Tooltip>
+                <Tooltip content="Zoom Out">
+                  <button
+                    onClick={() => zoomOut()}
+                    className="p-2 text-gray-600 dark:text-white/70 hover:bg-gray-100 dark:hover:bg-white/10 rounded-xl transition-colors cursor-pointer"
+                  >
+                    <ZoomOut className="w-4 h-4" />
+                  </button>
+                </Tooltip>
+                <Tooltip content="Fit View">
+                  <button
+                    onClick={() => fitView({ duration: 800 })}
+                    className="p-2 text-gray-600 dark:text-white/70 hover:bg-gray-100 dark:hover:bg-white/10 rounded-xl transition-colors cursor-pointer"
+                  >
+                    <Maximize className="w-4 h-4" />
+                  </button>
+                </Tooltip>
+                <Tooltip content={isLocked ? "Unlock Movement" : "Lock Movement"}>
+                  <button
+                    onClick={() => setIsLocked(!isLocked)}
+                    className={clsx(
+                      "p-2 rounded-xl transition-colors cursor-pointer",
+                      isLocked ? "text-amber-500 bg-amber-50 dark:bg-amber-500/10" : "text-gray-600 dark:text-white/70 hover:bg-gray-100 dark:hover:bg-white/10"
+                    )}
+                  >
+                    {isLocked ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
+                  </button>
+                </Tooltip>
+              </div>
 
-        <div className="absolute top-4 right-4 z-10 flex items-center gap-3">
-          <button
-            onClick={() => setShowAllDetails(!showAllDetails)}
-            className="flex items-center gap-2 bg-white dark:bg-[#111] text-gray-900 dark:text-white border border-gray-200 dark:border-white/10 px-4 py-2 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 transition-colors shadow-sm font-medium text-sm cursor-pointer"
-          >
-            {showAllDetails ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            {showAllDetails ? 'Hide All Details' : 'Show All Details'}
-          </button>
-          <button
-            onClick={handleLayout}
-            className="flex items-center gap-2 bg-white dark:bg-[#111] text-gray-900 dark:text-white border border-gray-200 dark:border-white/10 px-4 py-2 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 transition-colors shadow-sm font-medium text-sm cursor-pointer"
-          >
-            <Network className="w-4 h-4" />
-            Organize Tree
-          </button>
-          <button
-            onClick={handleSave}
-            className="flex items-center gap-2 bg-gray-900 dark:bg-white text-white dark:text-black px-4 py-2 rounded-xl hover:bg-gray-800 dark:hover:bg-white/90 transition-colors shadow-lg font-medium text-sm cursor-pointer"
-          >
-            <Save className="w-4 h-4" />
-            Save Changes
-          </button>
-        </div>
+              {/* Tree Actions */}
+              <div className="flex items-center gap-1 px-1">
+                <Tooltip content={showAllDetails ? 'Hide details for all members' : 'Show details for all members'}>
+                  <button
+                    onClick={() => setShowAllDetails(!showAllDetails)}
+                    className={clsx(
+                      "p-2 rounded-xl transition-colors cursor-pointer",
+                      showAllDetails ? "text-blue-600 bg-blue-50 dark:bg-blue-500/10" : "text-gray-600 dark:text-white/70 hover:bg-gray-100 dark:hover:bg-white/10"
+                    )}
+                  >
+                    {showAllDetails ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                  </button>
+                </Tooltip>
+
+                <Tooltip content="Collapse all branches">
+                  <button
+                    onClick={handleCollapseAll}
+                    className="p-2 text-gray-600 dark:text-white/70 hover:bg-gray-100 dark:hover:bg-white/10 rounded-xl transition-colors cursor-pointer"
+                  >
+                    <ChevronUp className="w-4 h-4 stroke-[3px]" />
+                  </button>
+                </Tooltip>
+
+                <Tooltip content="Automatically organize tree layout">
+                  <button
+                    onClick={handleLayout}
+                    className="p-2 text-gray-600 dark:text-white/70 hover:bg-gray-100 dark:hover:bg-white/10 rounded-xl transition-colors cursor-pointer"
+                  >
+                    <Network className="w-4 h-4" />
+                  </button>
+                </Tooltip>
+
+                {onDownload && (
+                  <Tooltip content="Export tree data (JSON)">
+                    <button
+                      onClick={onDownload}
+                      className="p-2 text-gray-600 dark:text-white/70 hover:bg-gray-100 dark:hover:bg-white/10 rounded-xl transition-colors cursor-pointer"
+                    >
+                      <Download className="w-4 h-4" />
+                    </button>
+                  </Tooltip>
+                )}
+              </div>
+
+              <div className="w-px h-6 bg-gray-200 dark:bg-white/10 mx-1"></div>
+
+              {/* Save Button */}
+              <Tooltip content="Save all changes">
+                <button
+                  onClick={handleSave}
+                  disabled={isSaving}
+                  className={clsx(
+                    "flex items-center gap-2 px-4 py-2 rounded-2xl transition-all shadow-lg font-bold text-xs cursor-pointer",
+                    hasUnsavedChanges 
+                      ? "bg-gray-900 dark:bg-white text-white dark:text-black hover:scale-105 active:scale-95" 
+                      : "bg-gray-100 dark:bg-white/5 text-gray-400 dark:text-white/20 cursor-default"
+                  )}
+                >
+                  {isSaving ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Save className="w-4 h-4" />
+                  )}
+                  {isSaving ? 'Saving' : hasUnsavedChanges ? 'Save Changes' : 'Saved'}
+                </button>
+              </Tooltip>
+
+              {hasUnsavedChanges && (
+                <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-amber-500 text-white text-[10px] font-black px-3 py-1 rounded-full shadow-xl animate-bounce uppercase tracking-widest">
+                  Unsaved Changes
+                </div>
+              )}
+            </div>
+          </div>
+        </ReactFlow>
       </div>
 
       {/* Sidebar for editing node details */}
@@ -443,6 +592,16 @@ export default function TreeWorkspace({ initialNodes, initialEdges, onSave }: Tr
                   type="text"
                   value={selectedNode.data.name as string || ''}
                   onChange={(e) => handleUpdateNode(selectedNode.id, { name: e.target.value })}
+                  className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-white/20"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-gray-500 dark:text-white/50 mb-1 uppercase tracking-wider">AKA (Also Known As)</label>
+                <input
+                  type="text"
+                  value={selectedNode.data.aka as string || ''}
+                  onChange={(e) => handleUpdateNode(selectedNode.id, { aka: e.target.value })}
                   className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-white/20"
                 />
               </div>
