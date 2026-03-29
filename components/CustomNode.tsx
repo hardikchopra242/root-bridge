@@ -15,11 +15,9 @@ export type PersonNodeData = {
   contact: string;
   bio: string;
   photoUrl?: string;
-  isCollapsed?: boolean;
   showAllDetails?: boolean;
   onAddRelative?: (nodeId: string, type: 'parent' | 'child' | 'spouse') => void;
   onEdit?: (nodeId: string) => void;
-  onToggleCollapse?: (nodeId: string) => void;
 };
 
 export type PersonNode = Node<PersonNodeData, 'person'>;
@@ -138,21 +136,6 @@ function CustomNode({ id, data, selected }: NodeProps<PersonNode>) {
           )}
         </div>
       )}
-
-      {/* Collapse/Expand Button */}
-      <Tooltip content={data.isCollapsed ? "Expand branch" : "Collapse branch"} side="right">
-        <button
-          onClick={(e) => { e.stopPropagation(); data.onToggleCollapse?.(id); }}
-          className={clsx(
-            "absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-6 border rounded-full flex items-center justify-center transition-colors z-50 shadow-sm dark:shadow-none cursor-pointer",
-            data.isCollapsed
-              ? "bg-blue-100 border-blue-300 text-blue-600 dark:bg-blue-900/40 dark:border-blue-500/30 dark:text-blue-400"
-              : "bg-gray-100 dark:bg-[#222] border-gray-200 dark:border-white/10 text-gray-500 dark:text-white/50 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-white/10"
-          )}
-        >
-          {data.isCollapsed ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
-        </button>
-      </Tooltip>
 
       {/* Add Relative Buttons - Visible on Hover or Selected */}
       <div className={clsx(

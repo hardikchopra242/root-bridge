@@ -18,7 +18,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import CustomNode, { PersonNodeData } from './CustomNode';
 import { v4 as uuidv4 } from 'uuid';
-import { X, User, Save, Trash2, Network, Plus, ChevronDown, ChevronUp, Download, ZoomIn, ZoomOut, Maximize, Lock, Unlock, Loader2 } from 'lucide-react';
+import { X, User, Save, Trash2, Network, Plus, ChevronDown, ChevronUp, Download, ZoomIn, ZoomOut, Maximize, Lock, Unlock, Loader2, Undo2, Keyboard, Info } from 'lucide-react';
 import dagre from 'dagre';
 import { Tooltip } from './Tooltip';
 import { clsx, type ClassValue } from 'clsx';
@@ -93,11 +93,30 @@ const getLayoutedElements = (nodes: Node[], edges: Edge[], direction = 'TB') => 
 export default function TreeWorkspace({ initialNodes, initialEdges, onSave, onDownload, isSaving }: TreeWorkspaceProps) {
   const [nodes, setNodes] = useState<Node[]>(initialNodes);
   const [edges, setEdges] = useState<Edge[]>(initialEdges);
+  const [history, setHistory] = useState<{ nodes: Node[]; edges: Edge[] }[]>([]);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [showAllDetails, setShowAllDetails] = useState(false);
+  const [showShortcuts, setShowShortcuts] = useState(false);
   const { fitView, zoomIn, zoomOut } = useReactFlow();
   const [isLocked, setIsLocked] = useState(false);
+
+  const pushToHistory = useCallback(() => {
+    setHistory(prev => {
+      const newHistory = [...prev, { nodes: JSON.parse(JSON.stringify(nodes)), edges: JSON.parse(JSON.stringify(edges)) }];
+      if (newHistory.length > 30) return newHistory.slice(1);
+      return newHistory;
+    });
+  }, [nodes, edges]);
+
+  const undo = useCallback(() => {
+    if (history.length === 0) return;
+    const lastState = history[history.length - 1];
+    setNodes(lastState.nodes);
+    setEdges(lastState.edges);
+    setHistory(prev => prev.slice(0, -1));
+    setHasUnsavedChanges(true);
+  }, [history]);
 
   // Sync initial state if it changes (e.g., from DB load)
   useEffect(() => {
@@ -110,39 +129,47 @@ export default function TreeWorkspace({ initialNodes, initialEdges, onSave, onDo
 
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
+      // Only push to history on meaningful changes like position end or deletion
+      const isMeaningful = changes.some(c => c.type === 'remove' || (c.type === 'position' && !c.dragging));
+      if (isMeaningful) pushToHistory();
+      
       setNodes((nds) => applyNodeChanges(changes, nds));
       if (changes.some(c => c.type !== 'select')) {
         setHasUnsavedChanges(true);
       }
     },
-    []
+    [pushToHistory]
   );
   const onEdgesChange = useCallback(
     (changes: EdgeChange[]) => {
+      if (changes.some(c => c.type === 'remove')) pushToHistory();
+      
       setEdges((eds) => applyEdgeChanges(changes, eds));
       if (changes.some(c => c.type !== 'select')) {
         setHasUnsavedChanges(true);
       }
     },
-    []
+    [pushToHistory]
   );
 
   const onConnect = useCallback(
     (params: Connection | Edge) => {
+      pushToHistory();
       setEdges((eds) => addEdge(params, eds));
       setHasUnsavedChanges(true);
     },
-    []
+    [pushToHistory]
   );
 
   const handleLayout = useCallback(() => {
+    pushToHistory();
     const layoutedNodes = getLayoutedElements(nodes, edges);
     setNodes(layoutedNodes);
     setHasUnsavedChanges(true);
     setTimeout(() => {
       fitView({ duration: 800, padding: 0.2 });
     }, 50);
-  }, [nodes, edges, fitView]);
+  }, [nodes, edges, fitView, pushToHistory]);
 
   const handleAddRelative = useCallback((nodeId: string, type: 'parent' | 'child' | 'spouse') => {
     // First, check if adding parent is allowed
@@ -157,6 +184,7 @@ export default function TreeWorkspace({ initialNodes, initialEdges, onSave, onDo
     const parentNode = nodes.find(n => n.id === nodeId);
     if (!parentNode) return;
 
+    pushToHistory();
     const newNodeId = uuidv4();
     const isParent = type === 'parent';
     
@@ -183,7 +211,6 @@ export default function TreeWorkspace({ initialNodes, initialEdges, onSave, onDo
         dod: '',
         contact: '',
         bio: '',
-        isCollapsed: false,
       }
     };
 
@@ -223,106 +250,6 @@ export default function TreeWorkspace({ initialNodes, initialEdges, onSave, onDo
     setHasUnsavedChanges(true);
   }, [nodes, edges]);
 
-  const handleToggleCollapse = useCallback((nodeId: string) => {
-    setNodes((nds) => {
-      const nodeIndex = nds.findIndex(n => n.id === nodeId);
-      if (nodeIndex === -1) return nds;
-
-      const newNodes = [...nds];
-      const node = newNodes[nodeIndex];
-      const isCollapsed = !node.data.isCollapsed;
-      
-      newNodes[nodeIndex] = {
-        ...node,
-        data: { ...node.data, isCollapsed }
-      };
-
-      // Helper to check if a node should be hidden
-      const shouldBeHidden = (id: string, currentNodes: Node[], currentEdges: Edge[]): boolean => {
-        // Find parents of this node
-        const parentEdges = currentEdges.filter(e => e.target === id && !e.style?.strokeDasharray);
-        if (parentEdges.length === 0) return false; // Root nodes are never hidden by parents
-
-        // A node is hidden if ALL its hierarchy parents are collapsed or hidden
-        return parentEdges.every(edge => {
-          const parent = currentNodes.find(n => n.id === edge.source);
-          return parent?.data.isCollapsed || parent?.hidden;
-        });
-      };
-
-      // We need to iteratively update visibility because it cascades
-      let changed = true;
-      let iterations = 0;
-      while (changed && iterations < 10) {
-        changed = false;
-        iterations++;
-        for (let i = 0; i < newNodes.length; i++) {
-          if (newNodes[i].id === nodeId) continue; // Don't hide the toggled node itself
-          const hidden = shouldBeHidden(newNodes[i].id, newNodes, edges);
-          if (newNodes[i].hidden !== hidden) {
-            newNodes[i] = { ...newNodes[i], hidden };
-            changed = true;
-          }
-        }
-      }
-
-      return newNodes;
-    });
-
-    // Also hide/show edges
-    setEdges((eds) => {
-      return eds.map(e => {
-        const sourceNode = nodes.find(n => n.id === e.source);
-        const targetNode = nodes.find(n => n.id === e.target);
-        const isHidden = sourceNode?.hidden || targetNode?.hidden || (sourceNode?.data.isCollapsed && !e.style?.strokeDasharray);
-        return { ...e, hidden: !!isHidden };
-      });
-    });
-    setHasUnsavedChanges(true);
-  }, [edges, nodes]);
-
-  const handleCollapseAll = useCallback(() => {
-    setNodes((nds) => {
-      // Intelligent collapse: collapse all nodes that have children, except root's parents
-      // Actually, usually users want to collapse everything below root.
-      return nds.map(node => {
-        // If node has children (is a source in any hierarchy edge), collapse it
-        const hasChildren = edges.some(e => e.source === node.id && !e.style?.strokeDasharray);
-        if (hasChildren) {
-          return { ...node, data: { ...node.data, isCollapsed: true } };
-        }
-        return node;
-      });
-    });
-
-    // Update visibility for all nodes and edges
-    setNodes((nds) => {
-      return nds.map(node => {
-        if (node.id === 'root') return { ...node, hidden: false };
-        
-        // Check if any parent is collapsed
-        const parentEdges = edges.filter(e => e.target === node.id && !e.style?.strokeDasharray);
-        const isHidden = parentEdges.some(edge => {
-          const parent = nds.find(n => n.id === edge.source);
-          return parent?.data.isCollapsed || parent?.hidden;
-        });
-        
-        return { ...node, hidden: isHidden };
-      });
-    });
-
-    setEdges((eds) => {
-      return eds.map(e => {
-        const sourceNode = nodes.find(n => n.id === e.source);
-        const targetNode = nodes.find(n => n.id === e.target);
-        const isHidden = sourceNode?.hidden || targetNode?.hidden || (sourceNode?.data.isCollapsed && !e.style?.strokeDasharray);
-        return { ...e, hidden: !!isHidden };
-      });
-    });
-
-    setHasUnsavedChanges(true);
-  }, [nodes, edges]);
-
   // Inject callbacks into nodes
   const nodesWithCallbacks = useMemo(() => {
     return nodes.map(node => ({
@@ -332,14 +259,14 @@ export default function TreeWorkspace({ initialNodes, initialEdges, onSave, onDo
         showAllDetails,
         onAddRelative: handleAddRelative,
         onEdit: setSelectedNodeId,
-        onToggleCollapse: handleToggleCollapse,
       }
     }));
-  }, [nodes, handleAddRelative, handleToggleCollapse, showAllDetails]);
+  }, [nodes, handleAddRelative, showAllDetails]);
 
   const selectedNode = nodes.find(n => n.id === selectedNodeId);
 
   const handleUpdateNode = (id: string, data: Partial<PersonNodeData>) => {
+    pushToHistory();
     setNodes((nds) =>
       nds.map((node) => {
         if (node.id === id) {
@@ -352,6 +279,7 @@ export default function TreeWorkspace({ initialNodes, initialEdges, onSave, onDo
   };
 
   const handleDeleteNode = (id: string) => {
+    pushToHistory();
     setNodes((nds) => nds.filter((node) => node.id !== id));
     setEdges((eds) => eds.filter((edge) => edge.source !== id && edge.target !== id));
     setSelectedNodeId(null);
@@ -363,7 +291,42 @@ export default function TreeWorkspace({ initialNodes, initialEdges, onSave, onDo
     setHasUnsavedChanges(false);
   }, [nodes, edges, onSave]);
 
+  // Keyboard Shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const isMod = e.ctrlKey || e.metaKey;
+      
+      if (isMod && e.key === 'z') {
+        e.preventDefault();
+        undo();
+      }
+      if (isMod && e.key === 's') {
+        e.preventDefault();
+        handleSave();
+      }
+      if (isMod && (e.key === '=' || e.key === '+')) {
+        e.preventDefault();
+        zoomIn();
+      }
+      if (isMod && e.key === '-') {
+        e.preventDefault();
+        zoomOut();
+      }
+      if (!isMod && (e.key === 'f' || e.key === 'F')) {
+        // Only fit view if not typing in an input
+        if (document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
+          e.preventDefault();
+          fitView({ duration: 800 });
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [undo, zoomIn, zoomOut, handleSave, fitView]);
+
   const handleAddRoot = () => {
+    pushToHistory();
     const rootId = 'root';
     const rootNode: Node = {
       id: rootId,
@@ -378,7 +341,6 @@ export default function TreeWorkspace({ initialNodes, initialEdges, onSave, onDo
         dod: '',
         contact: 'root@example.com',
         bio: 'The starting point of our family journey. Edit this member to begin your own tree.',
-        isCollapsed: false,
       }
     };
     setNodes([rootNode]);
@@ -491,12 +453,16 @@ export default function TreeWorkspace({ initialNodes, initialEdges, onSave, onDo
                   </button>
                 </Tooltip>
 
-                <Tooltip content="Collapse all branches">
+                <Tooltip content="Undo (Ctrl+Z)">
                   <button
-                    onClick={handleCollapseAll}
-                    className="p-2 text-gray-600 dark:text-white/70 hover:bg-gray-100 dark:hover:bg-white/10 rounded-xl transition-colors cursor-pointer"
+                    onClick={undo}
+                    disabled={history.length === 0}
+                    className={clsx(
+                      "p-2 rounded-xl transition-colors cursor-pointer",
+                      history.length === 0 ? "text-gray-300 dark:text-white/10" : "text-gray-600 dark:text-white/70 hover:bg-gray-100 dark:hover:bg-white/10"
+                    )}
                   >
-                    <ChevronUp className="w-4 h-4 stroke-[3px]" />
+                    <Undo2 className="w-4 h-4" />
                   </button>
                 </Tooltip>
 
@@ -506,6 +472,18 @@ export default function TreeWorkspace({ initialNodes, initialEdges, onSave, onDo
                     className="p-2 text-gray-600 dark:text-white/70 hover:bg-gray-100 dark:hover:bg-white/10 rounded-xl transition-colors cursor-pointer"
                   >
                     <Network className="w-4 h-4" />
+                  </button>
+                </Tooltip>
+
+                <Tooltip content="Keyboard Shortcuts">
+                  <button
+                    onClick={() => setShowShortcuts(!showShortcuts)}
+                    className={clsx(
+                      "p-2 rounded-xl transition-colors cursor-pointer",
+                      showShortcuts ? "text-indigo-600 bg-indigo-50 dark:bg-indigo-500/10" : "text-gray-600 dark:text-white/70 hover:bg-gray-100 dark:hover:bg-white/10"
+                    )}
+                  >
+                    <Keyboard className="w-4 h-4" />
                   </button>
                 </Tooltip>
 
@@ -552,6 +530,49 @@ export default function TreeWorkspace({ initialNodes, initialEdges, onSave, onDo
             </div>
           </div>
         </ReactFlow>
+
+        {/* Shortcut Guide Overlay */}
+        {showShortcuts && (
+          <div className="absolute top-6 left-6 z-20 bg-white/95 dark:bg-[#111]/95 backdrop-blur-xl p-6 rounded-3xl border border-gray-200 dark:border-white/10 shadow-2xl max-w-xs animate-in fade-in slide-in-from-left-4">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <Keyboard className="w-5 h-5 text-indigo-500" />
+                <h3 className="font-bold text-gray-900 dark:text-white">Shortcuts</h3>
+              </div>
+              <button onClick={() => setShowShortcuts(false)} className="p-1 hover:bg-gray-100 dark:hover:bg-white/10 rounded-lg">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-3">
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-500 dark:text-white/50">Undo</span>
+                <kbd className="px-2 py-0.5 bg-gray-100 dark:bg-white/10 rounded border border-gray-200 dark:border-white/10 text-xs font-mono">⌘ Z</kbd>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-500 dark:text-white/50">Save</span>
+                <kbd className="px-2 py-0.5 bg-gray-100 dark:bg-white/10 rounded border border-gray-200 dark:border-white/10 text-xs font-mono">⌘ S</kbd>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-500 dark:text-white/50">Zoom In</span>
+                <kbd className="px-2 py-0.5 bg-gray-100 dark:bg-white/10 rounded border border-gray-200 dark:border-white/10 text-xs font-mono">⌘ +</kbd>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-500 dark:text-white/50">Zoom Out</span>
+                <kbd className="px-2 py-0.5 bg-gray-100 dark:bg-white/10 rounded border border-gray-200 dark:border-white/10 text-xs font-mono">⌘ -</kbd>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-500 dark:text-white/50">Fit View</span>
+                <kbd className="px-2 py-0.5 bg-gray-100 dark:bg-white/10 rounded border border-gray-200 dark:border-white/10 text-xs font-mono">F</kbd>
+              </div>
+            </div>
+            <div className="mt-6 pt-4 border-t border-gray-100 dark:border-white/5 flex items-start gap-2">
+              <Info className="w-4 h-4 text-gray-400 mt-0.5" />
+              <p className="text-[10px] text-gray-400 leading-relaxed">
+                Use ⌘ for Mac and Ctrl for Windows/Linux.
+              </p>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Sidebar for editing node details */}
