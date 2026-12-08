@@ -2,7 +2,10 @@
 
 **An interactive family tree and genealogy workspace** built with Next.js, React Flow, Dagre, and Firebase. Map multi-generational relationships on a visual canvas, automatically organize layouts, and sync or export your family archives as portable JSON.
 
+**Live App:** [rootbridge-tree.vercel.app](https://rootbridge-tree.vercel.app) · [Cloud Run Mirror](https://rootbridge-593919862741.us-west1.run.app/)
+
 <p align="left">
+  <a href="https://rootbridge-tree.vercel.app"><img src="https://img.shields.io/badge/Live_Demo-rootbridge--tree.vercel.app-000000?logo=vercel&logoColor=white" alt="Live Demo on Vercel" /></a>
   <img src="https://img.shields.io/badge/Next.js-15-black?logo=next.js" alt="Next.js 15" />
   <img src="https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white" alt="React 19" />
   <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
@@ -29,7 +32,7 @@
 - **Multi-Workspace Dashboard** — Create, rename, describe, and manage multiple family trees per account with real-time Firestore cloud sync.
 - **Undo History & Auto-Save** — Up to 30 steps of undo history (`⌘/Ctrl + Z`), canvas movement lock, and automatic cloud saving after 5 seconds of inactivity (plus instant manual save with `⌘/Ctrl + S`).
 - **Portable JSON Import & Export** — Download any family tree as a JSON archive or upload an existing JSON file to create a new workspace.
-- **Light & Dark Themes** — System-aware light and dark modes powered by `next-themes`.
+- **Light & Dark Themes** — System-aware light and dark modes powered by `next-themes`, toggleable from the landing page, dashboard, and workspace header.
 - **Private by Default** — Google Sign-In via Firebase Authentication and Firestore Security Rules ensuring each user can only access their own workspaces.
 
 ## Tech Stack
