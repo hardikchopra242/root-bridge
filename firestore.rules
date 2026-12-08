@@ -1,30 +1,160 @@
 rules_version = '2';
 
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: workspaces
+// Document ID: auto-generated
+// Fields:
+//   - name: string (required, 1..200 chars) - Workspace / family tree title
+//   - description: string (optional, 0..1000 chars) - Optional short description
+//   - createdAt: int | float (required, > 0, immutable) - Client Date.now() epoch ms
+//   - ownerId: string (required, 1..128 chars, == request.auth.uid, immutable) - Owner Firebase UID
+//   - data: string (required, 1..500000 chars) - Serialized JSON of tree nodes and edges
+//
+// Collection: feedback
+// Document ID: auto-generated
+// Fields:
+//   - userId: string (required, 1..128 chars, == request.auth.uid) - Submitter Firebase UID
+//   - email: string | null (required key, null or 0..320 chars) - Submitter email (PII; write-only)
+//   - feedback: string (required, 1..5000 chars) - User feedback or bug report text
+//   - createdAt: int | float (required, > 0) - Client Date.now() epoch ms
+//   - source: string (required, 1..150 chars, 'dashboard' or 'workspace_<id>') - Submission origin
+//
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    
+
+    // ===============================================================
     // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
     function isAuthenticated() {
       return request.auth != null;
     }
-    
-    function isOwner(ownerId) {
-      return isAuthenticated() && request.auth.uid == ownerId;
+
+    // Check if the authenticated user matches a specific user ID
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Workspaces
+    // Check if the authenticated user owns the existing document via ownerId
+    function isDocOwner() {
+      return isOwner(resource.data.ownerId);
+    }
+
+    // Verify the ownership field on create matches the authenticated user
+    function uidUnchanged(field) {
+      return field in request.resource.data &&
+             request.resource.data[field] is string &&
+             request.resource.data[field] == request.auth.uid;
+    }
+
+    // Ensure the ownership field is not modified on update
+    function uidNotModified(field) {
+      return field in request.resource.data &&
+             request.resource.data[field] == resource.data[field];
+    }
+
+    // Validate required fields exist on the incoming document
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate only allowed fields exist on the incoming document
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Ensure immutable fields are not modified on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate a required non-empty string within max length
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    // Validate an optional string field (if present, must be string within length bounds)
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+             (data[field] is string &&
+              data[field].size() >= minLen &&
+              data[field].size() <= maxLen);
+    }
+
+    // Validate a positive finite epoch millisecond timestamp (Date.now())
+    function isValidEpochMs(val) {
+      return (val is int || val is float) &&
+             val > 0 &&
+             val <= 8640000000000000;
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidWorkspace(data) {
+      return hasRequiredFields(['name', 'createdAt', 'ownerId', 'data']) &&
+             hasOnlyAllowedFields(['name', 'description', 'createdAt', 'ownerId', 'data']) &&
+             isNonEmptyString(data.name, 200) &&
+             isValidOptionalString(data, 'description', 0, 1000) &&
+             isValidEpochMs(data.createdAt) &&
+             isNonEmptyString(data.ownerId, 128) &&
+             isNonEmptyString(data.data, 500000);
+    }
+
+    function isValidFeedback(data) {
+      return hasRequiredFields(['userId', 'email', 'feedback', 'createdAt', 'source']) &&
+             hasOnlyAllowedFields(['userId', 'email', 'feedback', 'createdAt', 'source']) &&
+             isNonEmptyString(data.userId, 128) &&
+             (data.email == null || (data.email is string && data.email.size() <= 320)) &&
+             isNonEmptyString(data.feedback, 5000) &&
+             isValidEpochMs(data.createdAt) &&
+             isNonEmptyString(data.source, 150) &&
+             (data.source == 'dashboard' || data.source.matches('^workspace_.+'));
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Workspaces: strictly private to the authenticated owner
     match /workspaces/{workspaceId} {
-      allow read: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
-      allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid;
-      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && request.resource.data.ownerId == request.auth.uid;
-      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      // Covers both single-doc get and owner-scoped list query: where('ownerId', '==', uid)
+      allow read: if isDocOwner();
+
+      allow create: if isAuthenticated() &&
+                       uidUnchanged('ownerId') &&
+                       isValidWorkspace(request.resource.data);
+
+      allow update: if isDocOwner() &&
+                       uidNotModified('ownerId') &&
+                       areImmutableFieldsUnchanged(['ownerId', 'createdAt']) &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'description', 'data']) &&
+                       isValidWorkspace(request.resource.data);
+
+      allow delete: if isDocOwner();
     }
 
-    // Feedback
+    // Feedback: write-only for authenticated users; no client reads/updates/deletes (contains PII)
     match /feedback/{feedbackId} {
-      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
-      allow read: if false; // Only admins should read feedback
-      allow update, delete: if false;
+      allow create: if isAuthenticated() &&
+                       uidUnchanged('userId') &&
+                       isValidFeedback(request.resource.data);
+
+      allow read, update, delete: if false;
+    }
+
+    // Explicit default deny for all other paths and nested subcollections
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
