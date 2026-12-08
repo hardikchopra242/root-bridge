@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, User } from 'firebase/auth';
 import { auth, googleProvider } from '@/lib/firebase';
 import { Loader2, TreePine, Share2, Shield, Zap, Layout, Download, MousePointer2, User as UserIcon } from 'lucide-react';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -45,12 +46,15 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
             </div>
             <h1 className="text-2xl font-bold tracking-tight">RootBridge</h1>
           </div>
-          <button
-            onClick={handleLogin}
-            className="text-sm font-medium hover:text-gray-600 dark:hover:text-gray-300 transition-colors cursor-pointer"
-          >
-            Sign In
-          </button>
+          <div className="flex items-center gap-3">
+            <ThemeToggle />
+            <button
+              onClick={handleLogin}
+              className="text-sm font-medium px-3.5 py-2 rounded-lg text-gray-700 dark:text-white/90 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              Sign In
+            </button>
+          </div>
         </header>
 
         <main className="flex-1 flex flex-col items-center px-6 text-center max-w-6xl mx-auto w-full py-20">
