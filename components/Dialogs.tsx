@@ -275,10 +275,10 @@ export function InfoModal({
       <div className="space-y-6">
         <div className="space-y-4 text-sm text-gray-600 dark:text-white/70">
           <p><strong>Adding Relatives:</strong> Hover over a person card (or click it) to reveal the <span className="inline-flex items-center gap-1 bg-gray-100 dark:bg-white/10 px-1.5 py-0.5 rounded text-xs"><Plus className="w-3 h-3"/> Parent</span>, <span className="inline-flex items-center gap-1 bg-gray-100 dark:bg-white/10 px-1.5 py-0.5 rounded text-xs"><Plus className="w-3 h-3"/> Child</span>, and <span className="inline-flex items-center gap-1 bg-gray-100 dark:bg-white/10 px-1.5 py-0.5 rounded text-xs"><Plus className="w-3 h-3"/> Spouse</span> buttons.</p>
-          <p><strong>Editing Details:</strong> Click on any person card to open the sidebar where you can edit their name, gender, dates, and biography.</p>
-          <p><strong>Organizing the Tree:</strong> Click the &quot;Organize Tree&quot; button in the top right to automatically align all members and center the view.</p>
-          <p><strong>Collapsing Branches:</strong> Click the chevron arrow on the right side of a person&apos;s card to hide or show their descendants.</p>
-          <p><strong>Navigation:</strong> Click and drag the background to pan around. Scroll to zoom in and out.</p>
+          <p><strong>Editing Details:</strong> Click on any person card to open the sidebar where you can edit their name, gender, dates, contact info, photo URL, and biography.</p>
+          <p><strong>Auto-Layout:</strong> Click the Auto-Layout button in the bottom floating toolbar to automatically arrange all members and center the view.</p>
+          <p><strong>Undo &amp; Auto-Save:</strong> Press <kbd className="px-1.5 py-0.5 bg-gray-100 dark:bg-white/10 rounded text-xs font-mono">⌘/Ctrl + Z</kbd> to undo changes. Changes auto-save after 5 seconds or immediately with <kbd className="px-1.5 py-0.5 bg-gray-100 dark:bg-white/10 rounded text-xs font-mono">⌘/Ctrl + S</kbd>.</p>
+          <p><strong>Navigation:</strong> Click and drag the canvas to pan around. Scroll to zoom in and out, or press <kbd className="px-1.5 py-0.5 bg-gray-100 dark:bg-white/10 rounded text-xs font-mono">F</kbd> to fit the whole tree in view.</p>
         </div>
         <div className="flex justify-end">
           <button

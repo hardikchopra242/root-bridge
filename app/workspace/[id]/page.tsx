@@ -203,7 +203,7 @@ export default function WorkspacePage({ params }: { params: Promise<{ id: string
         </div>
       </header>
 
-      <main className="flex-1 relative">
+      <main className="flex-1 relative min-h-0 overflow-hidden">
         <ReactFlowProvider>
           <TreeWorkspace 
             initialNodes={treeData.nodes} 

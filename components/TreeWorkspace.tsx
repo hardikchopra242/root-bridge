@@ -248,7 +248,7 @@ export default function TreeWorkspace({ initialNodes, initialEdges, onSave, onDo
     });
 
     setHasUnsavedChanges(true);
-  }, [nodes, edges]);
+  }, [nodes, edges, pushToHistory]);
 
   // Inject callbacks into nodes
   const nodesWithCallbacks = useMemo(() => {
@@ -370,6 +370,8 @@ export default function TreeWorkspace({ initialNodes, initialEdges, onSave, onDo
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
           nodeTypes={nodeTypes}
+          nodesDraggable={!isLocked}
+          nodesConnectable={!isLocked}
           fitView
           className="bg-gray-50 dark:bg-[#0a0a0a]"
           minZoom={0.1}

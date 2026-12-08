@@ -1,6 +1,7 @@
 {
-  "name": "ai-studio-applet",
+  "name": "root-bridge",
   "version": "0.1.0",
+  "description": "Interactive family tree and genealogy workspace built with Next.js, React Flow, Dagre, and Firebase.",
   "private": true,
   "scripts": {
     "dev": "next dev",

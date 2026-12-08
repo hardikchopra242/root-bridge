@@ -122,7 +122,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
                 <div className="w-3 h-3 rounded-full bg-green-400" />
               </div>
               <div className="px-4 py-1.5 bg-gray-100 dark:bg-white/5 rounded-full text-xs font-medium text-gray-500 dark:text-white/40">
-                rootbridge.app/workspace/family-heritage
+                rootbridge / workspace / family-heritage
               </div>
               <div className="w-8" />
             </div>
